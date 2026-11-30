@@ -94,6 +94,21 @@ const templateManifest = {
   }
 };
 
+const networkManifest = {
+  ...httpManifest,
+  appId: 'com.attson.network',
+  name: '网络工具',
+  permissions: ['host.theme.read', 'host.network.diagnostics'],
+  nativeService: {
+    ...httpManifest.nativeService,
+    entry: 'native/atnetwork-service'
+  },
+  files: {
+    ...codecManifest.files,
+    'native/atnetwork-service': 'c'.repeat(64)
+  }
+};
+
 const videoManifest = {
   ...httpManifest,
   appId: 'com.attson.video',
@@ -188,6 +203,26 @@ describe('plugin manifest contract', () => {
     for (const value of [
       { ...templateManifest, nativeService: undefined },
       { ...templateManifest, hostApi: codecManifest.hostApi }
+    ]) {
+      assert.throws(
+        () => parseManifest(value),
+        (error) =>
+          error instanceof ManifestValidationError &&
+          error.code === 'MANIFEST_NATIVE_SERVICE_REQUIRED'
+      );
+    }
+  });
+
+  it('accepts network diagnostics only for Host API 2 native services', () => {
+    assert.ok(NATIVE_SERVICE_PERMISSIONS.includes('host.network.diagnostics'));
+
+    const manifest = parseManifest(networkManifest);
+    assert.deepEqual(manifest.permissions, ['host.theme.read', 'host.network.diagnostics']);
+    assert.equal(manifest.nativeService?.entry, 'native/atnetwork-service');
+
+    for (const value of [
+      { ...networkManifest, nativeService: undefined },
+      { ...networkManifest, hostApi: codecManifest.hostApi }
     ]) {
       assert.throws(
         () => parseManifest(value),

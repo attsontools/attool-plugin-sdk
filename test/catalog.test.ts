@@ -342,6 +342,26 @@ describe('plugin catalog trust contract', () => {
     );
   });
 
+  it('accepts network diagnostics Catalog permissions only on Host API 2.x', () => {
+    const networkCatalog = structuredClone(catalog);
+    networkCatalog.apps[0]!.appId = 'com.attson.network';
+    networkCatalog.apps[0]!.channels.stable.hostApi = { min: '2.0.0', max: '2.x' };
+    networkCatalog.apps[0]!.channels.stable.permissions = ['host.network.diagnostics'];
+
+    assert.deepEqual(
+      parsePluginCatalog(networkCatalog).apps[0]?.channels.stable.permissions,
+      ['host.network.diagnostics']
+    );
+
+    networkCatalog.apps[0]!.channels.stable.hostApi = { min: '1.0.0', max: '1.x' };
+    assert.throws(
+      () => parsePluginCatalog(networkCatalog),
+      (error) =>
+        error instanceof CatalogValidationError &&
+        error.code === 'CATALOG_RELEASE_INVALID'
+    );
+  });
+
   it('accepts clipboard Catalog permissions only on Host API 2.x', () => {
     const clipboardCatalog = structuredClone(catalog);
     clipboardCatalog.apps[0]!.appId = 'com.attson.clipboard';

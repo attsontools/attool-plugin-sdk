@@ -15,7 +15,8 @@ export const NATIVE_SERVICE_PERMISSIONS = [
   'host.download.tasks',
   'host.template.project',
   'host.clipboard.history',
-  'host.video.extract'
+  'host.video.extract',
+  'host.network.diagnostics'
 ] as const;
 
 export const PLUGIN_PERMISSIONS = [
