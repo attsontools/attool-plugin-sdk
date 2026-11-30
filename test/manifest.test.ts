@@ -109,6 +109,22 @@ const networkManifest = {
   }
 };
 
+const aiManifest = {
+  ...httpManifest,
+  appId: 'com.attson.ai',
+  name: 'AI 对话',
+  permissions: ['host.theme.read', 'host.ai.chat'],
+  nativeService: {
+    ...httpManifest.nativeService,
+    entry: 'native/atai-service',
+    lifecycle: 'background'
+  },
+  files: {
+    ...codecManifest.files,
+    'native/atai-service': 'c'.repeat(64)
+  }
+};
+
 const videoManifest = {
   ...httpManifest,
   appId: 'com.attson.video',
@@ -223,6 +239,27 @@ describe('plugin manifest contract', () => {
     for (const value of [
       { ...networkManifest, nativeService: undefined },
       { ...networkManifest, hostApi: codecManifest.hostApi }
+    ]) {
+      assert.throws(
+        () => parseManifest(value),
+        (error) =>
+          error instanceof ManifestValidationError &&
+          error.code === 'MANIFEST_NATIVE_SERVICE_REQUIRED'
+      );
+    }
+  });
+
+  it('accepts AI chat only for Host API 2 background native services', () => {
+    assert.ok(NATIVE_SERVICE_PERMISSIONS.includes('host.ai.chat'));
+
+    const manifest = parseManifest(aiManifest);
+    assert.deepEqual(manifest.permissions, ['host.theme.read', 'host.ai.chat']);
+    assert.equal(manifest.nativeService?.entry, 'native/atai-service');
+    assert.equal(manifest.nativeService?.lifecycle, 'background');
+
+    for (const value of [
+      { ...aiManifest, nativeService: undefined },
+      { ...aiManifest, hostApi: codecManifest.hostApi }
     ]) {
       assert.throws(
         () => parseManifest(value),
