@@ -125,6 +125,51 @@ const aiManifest = {
   }
 };
 
+const imageManifest = {
+  ...httpManifest,
+  appId: 'com.attson.image',
+  name: '图片工具',
+  ui: {
+    entry: 'ui/index.html',
+    windows: {
+      'capture-overlay': {
+        entry: 'ui/capture.html',
+        presentation: 'fullscreenOverlay',
+        instancePolicy: 'single'
+      },
+      'recording-overlay': {
+        entry: 'ui/recording.html',
+        presentation: 'fullscreenOverlay',
+        instancePolicy: 'single'
+      },
+      pin: {
+        entry: 'ui/pin.html',
+        presentation: 'floatingPin',
+        instancePolicy: 'multiple'
+      }
+    }
+  },
+  permissions: [
+    'host.theme.read',
+    'host.ui.auxiliary',
+    'host.ui.shortcuts',
+    'host.image.process',
+    'host.image.capture'
+  ],
+  nativeService: {
+    ...httpManifest.nativeService,
+    entry: 'native/atimage-service',
+    lifecycle: 'background'
+  },
+  files: {
+    ...codecManifest.files,
+    'ui/capture.html': 'd'.repeat(64),
+    'ui/recording.html': 'e'.repeat(64),
+    'ui/pin.html': 'f'.repeat(64),
+    'native/atimage-service': 'c'.repeat(64)
+  }
+};
+
 const videoManifest = {
   ...httpManifest,
   appId: 'com.attson.video',
@@ -266,6 +311,133 @@ describe('plugin manifest contract', () => {
         (error) =>
           error instanceof ManifestValidationError &&
           error.code === 'MANIFEST_NATIVE_SERVICE_REQUIRED'
+      );
+    }
+  });
+
+  it('accepts image processing, capture, shortcuts, overlays, and multi-instance pins', () => {
+    assert.ok(NATIVE_SERVICE_PERMISSIONS.includes('host.ui.shortcuts'));
+    assert.ok(NATIVE_SERVICE_PERMISSIONS.includes('host.image.process'));
+    assert.ok(NATIVE_SERVICE_PERMISSIONS.includes('host.image.capture'));
+
+    const manifest = parseManifest(imageManifest);
+
+    assert.deepEqual(manifest.permissions, imageManifest.permissions);
+    assert.equal(manifest.nativeService?.entry, 'native/atimage-service');
+    assert.equal(manifest.nativeService?.lifecycle, 'background');
+    assert.deepEqual(manifest.ui.windows, imageManifest.ui.windows);
+  });
+
+  it('rejects unsafe image window and service combinations', () => {
+    const captureWindow = imageManifest.ui.windows['capture-overlay'];
+    const pinWindow = imageManifest.ui.windows.pin;
+    const invalidCases: Array<[string, unknown, string]> = [
+      [
+        'image permissions without native service',
+        { ...imageManifest, nativeService: undefined },
+        'MANIFEST_NATIVE_SERVICE_REQUIRED'
+      ],
+      [
+        'image permissions on Host API 1',
+        { ...imageManifest, hostApi: codecManifest.hostApi },
+        'MANIFEST_NATIVE_SERVICE_REQUIRED'
+      ],
+      [
+        'capture with an on-demand service',
+        {
+          ...imageManifest,
+          nativeService: { ...imageManifest.nativeService, lifecycle: 'onDemand' }
+        },
+        'MANIFEST_NATIVE_SERVICE_REQUIRED'
+      ],
+      [
+        'capture without auxiliary permission',
+        {
+          ...imageManifest,
+          permissions: imageManifest.permissions.filter(
+            (permission) => permission !== 'host.ui.auxiliary'
+          )
+        },
+        'MANIFEST_UI_WINDOW_INVALID'
+      ],
+      [
+        'capture without a full-screen overlay',
+        {
+          ...imageManifest,
+          ui: { ...imageManifest.ui, windows: { pin: pinWindow } }
+        },
+        'MANIFEST_UI_WINDOW_INVALID'
+      ],
+      [
+        'multiple full-screen overlay',
+        {
+          ...imageManifest,
+          ui: {
+            ...imageManifest.ui,
+            windows: {
+              ...imageManifest.ui.windows,
+              'capture-overlay': { ...captureWindow, instancePolicy: 'multiple' }
+            }
+          }
+        },
+        'MANIFEST_UI_WINDOW_INVALID'
+      ],
+      [
+        'multiple centered dialog',
+        {
+          ...imageManifest,
+          ui: {
+            ...imageManifest.ui,
+            windows: {
+              ...imageManifest.ui.windows,
+              pin: {
+                ...pinWindow,
+                presentation: 'centeredDialog',
+                instancePolicy: 'multiple'
+              }
+            }
+          }
+        },
+        'MANIFEST_UI_WINDOW_INVALID'
+      ],
+      [
+        'unknown instance policy',
+        {
+          ...imageManifest,
+          ui: {
+            ...imageManifest.ui,
+            windows: {
+              ...imageManifest.ui.windows,
+              pin: { ...pinWindow, instancePolicy: 'pooled' }
+            }
+          }
+        },
+        'MANIFEST_UI_WINDOW_INVALID'
+      ],
+      [
+        'unsigned recording overlay',
+        {
+          ...imageManifest,
+          ui: {
+            ...imageManifest.ui,
+            windows: {
+              ...imageManifest.ui.windows,
+              'recording-overlay': {
+                ...imageManifest.ui.windows['recording-overlay'],
+                entry: 'ui/missing.html'
+              }
+            }
+          }
+        },
+        'MANIFEST_ENTRY_MISSING'
+      ]
+    ];
+
+    for (const [label, value, code] of invalidCases) {
+      assert.throws(
+        () => parseManifest(value),
+        (error) => error instanceof ManifestValidationError && error.code === code,
+        label
       );
     }
   });

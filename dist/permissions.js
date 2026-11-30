@@ -16,7 +16,10 @@ export const NATIVE_SERVICE_PERMISSIONS = [
     'host.clipboard.history',
     'host.video.extract',
     'host.network.diagnostics',
-    'host.ai.chat'
+    'host.ai.chat',
+    'host.ui.shortcuts',
+    'host.image.process',
+    'host.image.capture'
 ];
 export const PLUGIN_PERMISSIONS = [
     ...P0_PERMISSIONS,

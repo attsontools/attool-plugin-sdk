@@ -1,10 +1,12 @@
 export { NATIVE_SERVICE_PERMISSIONS, P0_PERMISSIONS, PLUGIN_PERMISSIONS } from './permissions.ts';
 export type PluginTargetOs = 'macos' | 'windows' | 'linux';
 export type PluginTargetArch = 'aarch64' | 'x86_64';
-export type PluginAuxiliaryWindowPresentation = 'bottomPanel' | 'centeredDialog';
+export type PluginAuxiliaryWindowPresentation = 'bottomPanel' | 'centeredDialog' | 'fullscreenOverlay' | 'floatingPin';
+export type PluginAuxiliaryWindowInstancePolicy = 'single' | 'multiple';
 export interface PluginAuxiliaryWindow {
     entry: string;
     presentation: PluginAuxiliaryWindowPresentation;
+    instancePolicy?: PluginAuxiliaryWindowInstancePolicy;
 }
 export interface PluginManifest {
     schemaVersion: 1;

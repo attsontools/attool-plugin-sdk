@@ -9,11 +9,17 @@ export {
 
 export type PluginTargetOs = 'macos' | 'windows' | 'linux';
 export type PluginTargetArch = 'aarch64' | 'x86_64';
-export type PluginAuxiliaryWindowPresentation = 'bottomPanel' | 'centeredDialog';
+export type PluginAuxiliaryWindowPresentation =
+  | 'bottomPanel'
+  | 'centeredDialog'
+  | 'fullscreenOverlay'
+  | 'floatingPin';
+export type PluginAuxiliaryWindowInstancePolicy = 'single' | 'multiple';
 
 export interface PluginAuxiliaryWindow {
   entry: string;
   presentation: PluginAuxiliaryWindowPresentation;
+  instancePolicy?: PluginAuxiliaryWindowInstancePolicy;
 }
 
 export interface PluginManifest {
@@ -228,11 +234,25 @@ export function parseManifest(value: unknown): PluginManifest {
           `Invalid auxiliary window: ${windowId}`
         );
       }
-      requireExactFields(window, ['entry', 'presentation'], `ui.windows.${windowId}`);
+      requireExactFields(
+        window,
+        ['entry', 'presentation', 'instancePolicy'],
+        `ui.windows.${windowId}`
+      );
       const entryDeclared = typeof window.entry === 'string' && window.entry in value.files;
+      const presentationValid =
+        window.presentation === 'bottomPanel' ||
+        window.presentation === 'centeredDialog' ||
+        window.presentation === 'fullscreenOverlay' ||
+        window.presentation === 'floatingPin';
+      const instancePolicy = window.instancePolicy ?? 'single';
+      const instancePolicyValid =
+        (instancePolicy === 'single' || instancePolicy === 'multiple') &&
+        (instancePolicy !== 'multiple' || window.presentation === 'floatingPin');
       if (
         !entryDeclared ||
-        (window.presentation !== 'bottomPanel' && window.presentation !== 'centeredDialog')
+        !presentationValid ||
+        !instancePolicyValid
       ) {
         throw new ManifestValidationError(
           entryDeclared
@@ -289,6 +309,27 @@ export function parseManifest(value: unknown): PluginManifest {
       'MANIFEST_NATIVE_SERVICE_REQUIRED',
       'Native services and their Host permissions require Host API 2.x'
     );
+  }
+  const requiresBackground = value.permissions.some(
+    (permission) => permission === 'host.ui.shortcuts' || permission === 'host.image.capture'
+  );
+  if (requiresBackground && nativeService?.lifecycle !== 'background') {
+    throw new ManifestValidationError(
+      'MANIFEST_NATIVE_SERVICE_REQUIRED',
+      'Shortcuts and image capture require a background Native Service'
+    );
+  }
+  if (value.permissions.includes('host.image.capture')) {
+    const windows = isRecord(value.ui.windows) ? Object.values(value.ui.windows) : [];
+    const hasFullscreenOverlay = windows.some(
+      (window) => isRecord(window) && window.presentation === 'fullscreenOverlay'
+    );
+    if (!value.permissions.includes('host.ui.auxiliary') || !hasFullscreenOverlay) {
+      throw new ManifestValidationError(
+        'MANIFEST_UI_WINDOW_INVALID',
+        'Image capture requires auxiliary UI and a full-screen overlay'
+      );
+    }
   }
   return value as unknown as PluginManifest;
 }
